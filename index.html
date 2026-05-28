@@ -1,0 +1,190 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); }
+  #hangman-app { padding: 1.5rem 1rem; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+  .subtitle { font-size: 14px; color: var(--color-text-secondary); margin-bottom: 1.5rem; }
+  .game-grid { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; align-items: start; }
+  @media(max-width:500px){ .game-grid { grid-template-columns: 1fr; } }
+
+  .gallows-wrap { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); padding: 1rem; display: flex; align-items: center; justify-content: center; }
+  svg#gallows { display: block; }
+
+  .right-panel { display: flex; flex-direction: column; gap: 1rem; }
+
+  .word-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .letter-box { width: 32px; height: 40px; border-bottom: 2.5px solid var(--color-text-primary); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; color: var(--color-text-primary); letter-spacing: 0; }
+
+  .guesses-label { font-size: 13px; color: var(--color-text-secondary); }
+  .guesses-used { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .used-letter { font-size: 13px; padding: 2px 8px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); color: var(--color-text-secondary); background: var(--color-background-secondary); }
+  .used-letter.wrong { border-color: #E24B4A; color: #A32D2D; background: #FCEBEB; }
+
+  .chances-row { display: flex; gap: 4px; align-items: center; }
+  .heart { font-size: 16px; color: #E24B4A; }
+  .heart.lost { color: var(--color-border-tertiary); }
+
+  .input-row { display: flex; gap: 8px; align-items: center; }
+  input#letter-input { width: 48px; text-align: center; text-transform: uppercase; font-size: 18px; font-weight: 500; height: 44px; border-radius: var(--border-radius-md); border: 1.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); outline: none; }
+  input#letter-input:focus { border-color: #534AB7; box-shadow: 0 0 0 3px rgba(83,74,183,0.15); }
+  button { cursor: pointer; font-family: var(--font-sans); }
+  #guess-btn { padding: 0 20px; height: 44px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 14px; font-weight: 500; transition: background 0.15s; }
+  #guess-btn:hover { background: var(--color-background-secondary); }
+  #guess-btn:active { transform: scale(0.98); }
+
+  .status-banner { border-radius: var(--border-radius-md); padding: 10px 14px; font-size: 14px; font-weight: 500; display: none; }
+  .status-banner.win { background: #EAF3DE; color: #3B6D11; border: 0.5px solid #97C459; display: block; }
+  .status-banner.lose { background: #FCEBEB; color: #A32D2D; border: 0.5px solid #F09595; display: block; }
+
+  #new-game-btn { padding: 8px 20px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 14px; font-weight: 500; transition: background 0.15s; width: fit-content; display: none; }
+  #new-game-btn:hover { background: var(--color-background-secondary); }
+
+  .hint-label { font-size: 13px; color: var(--color-text-tertiary); font-style: italic; }
+</style>
+
+<div id="hangman-app">
+  <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">Hangman word guessing game. Guess the hidden word one letter at a time with up to 6 incorrect guesses.</h2>
+  <h1>Hangman</h1>
+  <p class="subtitle">Guess the word — 6 wrong guesses and it's over.</p>
+
+  <div class="game-grid">
+    <div class="gallows-wrap">
+      <svg id="gallows" width="160" height="180" viewBox="0 0 160 180" xmlns="http://www.w3.org/2000/svg">
+        <line x1="20" y1="170" x2="140" y2="170" stroke="var(--color-text-secondary)" stroke-width="3" stroke-linecap="round"/>
+        <line x1="40" y1="170" x2="40" y2="10" stroke="var(--color-text-secondary)" stroke-width="3" stroke-linecap="round"/>
+        <line x1="40" y1="10" x2="100" y2="10" stroke="var(--color-text-secondary)" stroke-width="3" stroke-linecap="round"/>
+        <line x1="100" y1="10" x2="100" y2="30" stroke="var(--color-text-secondary)" stroke-width="3" stroke-linecap="round"/>
+        <circle id="p-head" cx="100" cy="44" r="14" stroke="#E24B4A" stroke-width="2.5" fill="none" style="display:none"/>
+        <line id="p-body" x1="100" y1="58" x2="100" y2="110" stroke="#E24B4A" stroke-width="2.5" stroke-linecap="round" style="display:none"/>
+        <line id="p-larm" x1="100" y1="72" x2="74" y2="96" stroke="#E24B4A" stroke-width="2.5" stroke-linecap="round" style="display:none"/>
+        <line id="p-rarm" x1="100" y1="72" x2="126" y2="96" stroke="#E24B4A" stroke-width="2.5" stroke-linecap="round" style="display:none"/>
+        <line id="p-lleg" x1="100" y1="110" x2="76" y2="138" stroke="#E24B4A" stroke-width="2.5" stroke-linecap="round" style="display:none"/>
+        <line id="p-rleg" x1="100" y1="110" x2="124" y2="138" stroke="#E24B4A" stroke-width="2.5" stroke-linecap="round" style="display:none"/>
+      </svg>
+    </div>
+
+    <div class="right-panel">
+      <div>
+        <p class="hint-label" id="hint-text"></p>
+        <div class="word-row" id="word-display"></div>
+      </div>
+
+      <div>
+        <p class="guesses-label">Wrong guesses</p>
+        <div class="chances-row" id="lives-display"></div>
+        <div class="guesses-used" id="used-display"></div>
+      </div>
+
+      <div id="status-banner" class="status-banner"></div>
+
+      <div class="input-row">
+        <input type="text" id="letter-input" maxlength="1" placeholder="A" aria-label="Enter a letter to guess"/>
+        <button id="guess-btn" aria-label="Submit guess">Guess</button>
+      </div>
+
+      <button id="new-game-btn">↺ New game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  { word: "PYTHON", hint: "A popular programming language" },
+  { word: "BRIDGE", hint: "Connects two sides" },
+  { word: "JUNGLE", hint: "Dense tropical forest" },
+  { word: "PLANET", hint: "Orbits a star" },
+  { word: "KNIGHT", hint: "Chess piece that moves in an L" }
+];
+
+const PARTS = ["p-head","p-body","p-larm","p-rarm","p-lleg","p-rleg"];
+const MAX_WRONG = 6;
+
+let word, guessed, wrong;
+
+function startGame() {
+  const pick = WORDS[Math.floor(Math.random() * WORDS.length)];
+  word = pick.word;
+  guessed = new Set();
+  wrong = 0;
+  document.getElementById("hint-text").textContent = "Hint: " + pick.hint;
+  document.getElementById("status-banner").className = "status-banner";
+  document.getElementById("status-banner").textContent = "";
+  document.getElementById("new-game-btn").style.display = "none";
+  document.getElementById("letter-input").disabled = false;
+  document.getElementById("guess-btn").disabled = false;
+  document.getElementById("letter-input").value = "";
+  PARTS.forEach(id => document.getElementById(id).style.display = "none");
+  render();
+}
+
+function render() {
+  const wd = document.getElementById("word-display");
+  wd.innerHTML = word.split("").map(l =>
+    `<div class="letter-box">${guessed.has(l) ? l : ""}</div>`
+  ).join("");
+
+  const ld = document.getElementById("lives-display");
+  ld.innerHTML = Array.from({length: MAX_WRONG}, (_, i) =>
+    `<span class="heart ${i >= MAX_WRONG - wrong ? "lost" : ""}">♥</span>`
+  ).join("");
+
+  const ud = document.getElementById("used-display");
+  const wrongLetters = [...guessed].filter(l => !word.includes(l));
+  ud.innerHTML = wrongLetters.length === 0
+    ? `<span style="font-size:13px;color:var(--color-text-tertiary)">None yet</span>`
+    : wrongLetters.map(l => `<span class="used-letter wrong">${l}</span>`).join("");
+}
+
+function makeGuess(letter) {
+  letter = letter.toUpperCase();
+  if (!letter.match(/^[A-Z]$/) || guessed.has(letter)) return;
+  guessed.add(letter);
+
+  if (!word.includes(letter)) {
+    wrong++;
+    const part = document.getElementById(PARTS[wrong - 1]);
+    if (part) part.style.display = "block";
+  }
+
+  render();
+
+  const won = word.split("").every(l => guessed.has(l));
+  const lost = wrong >= MAX_WRONG;
+  const banner = document.getElementById("status-banner");
+
+  if (won) {
+    banner.textContent = "🎉 You got it! The word was "" + word + """;
+    banner.className = "status-banner win";
+    endGame();
+  } else if (lost) {
+    banner.textContent = "Game over. The word was "" + word + """;
+    banner.className = "status-banner lose";
+    endGame();
+  }
+}
+
+function endGame() {
+  document.getElementById("letter-input").disabled = true;
+  document.getElementById("guess-btn").disabled = true;
+  document.getElementById("new-game-btn").style.display = "block";
+}
+
+document.getElementById("guess-btn").addEventListener("click", () => {
+  const v = document.getElementById("letter-input").value;
+  makeGuess(v);
+  document.getElementById("letter-input").value = "";
+  document.getElementById("letter-input").focus();
+});
+
+document.getElementById("letter-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    makeGuess(e.target.value);
+    e.target.value = "";
+  }
+});
+
+document.getElementById("new-game-btn").addEventListener("click", startGame);
+
+startGame();
+</script>
